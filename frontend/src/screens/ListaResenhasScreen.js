@@ -2,6 +2,7 @@ import { useCallback, useState } from 'react';
 import { useFocusEffect } from '@react-navigation/native';
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   StyleSheet,
   Text,
@@ -9,7 +10,7 @@ import {
   TouchableOpacity,
   View,
 } from 'react-native';
-import { listarResenhas } from '../services/api';
+import { excluirResenha, listarResenhas } from '../services/api';
 import { formatarParaBR } from '../utils/dataHora';
 
 const campos = [
@@ -47,6 +48,8 @@ export default function ListaResenhasScreen({ navigation, route }) {
   const [resenhas, setResenhas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const [erroExclusao, setErroExclusao] = useState('');
+  const [excluindo, setExcluindo] = useState(false);
   const [busca, setBusca] = useState('');
   const [consulta, setConsulta] = useState({ lugar: '', campo: 'dataHora', direcao: 'desc' });
   const mensagem = route.params?.mensagem;
@@ -62,11 +65,36 @@ export default function ListaResenhasScreen({ navigation, route }) {
     navigation.navigate('FormResenha', { id });
   }
 
+  async function excluir(id) {
+    setExcluindo(true);
+    setErroExclusao('');
+    navigation.setParams({ mensagem: undefined });
+
+    try {
+      await excluirResenha(id);
+      setResenhas((anteriores) => anteriores.filter((resenha) => resenha.id !== id));
+      navigation.setParams({ mensagem: 'Rolê excluído com sucesso!' });
+      setConsulta((anterior) => ({ ...anterior }));
+    } catch (erro) {
+      setErroExclusao(erro.message);
+    } finally {
+      setExcluindo(false);
+    }
+  }
+
+  function confirmarExclusao(resenha) {
+    Alert.alert('Excluir rolê', `Deseja excluir o rolê em "${resenha.lugar}"?`, [
+      { text: 'Cancelar', style: 'cancel' },
+      { text: 'Excluir', style: 'destructive', onPress: () => excluir(resenha.id) },
+    ]);
+  }
+
   useFocusEffect(
     useCallback(() => {
       let ativa = true;
       setCarregando(true);
       setErro('');
+      setErroExclusao('');
 
       async function carregarResenhas() {
         try {
@@ -134,6 +162,7 @@ export default function ListaResenhasScreen({ navigation, route }) {
       {mensagem && <Text style={styles.sucesso}>{mensagem}</Text>}
       {carregando && <ActivityIndicator color="#0d6efd" />}
       {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
+      {erroExclusao !== '' && <Text style={styles.erro}>{erroExclusao}</Text>}
       {!carregando && !erro && (
         <FlatList
           data={resenhas}
@@ -149,13 +178,23 @@ export default function ListaResenhasScreen({ navigation, route }) {
               {!!item.endereco && <Text>Endereço: {item.endereco}</Text>}
               <Text>Data e horário: {formatarParaBR(item.dataHora)}</Text>
               <Text>Presentes: {item.presentes}</Text>
-              <TouchableOpacity
-                accessibilityRole="button"
-                style={styles.botaoEditar}
-                onPress={() => abrirFormulario(item.id)}
-              >
-                <Text style={styles.textoBotaoNovo}>Editar</Text>
-              </TouchableOpacity>
+              <View style={styles.acoes}>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[styles.botaoAcao, styles.botaoEditar]}
+                  onPress={() => abrirFormulario(item.id)}
+                >
+                  <Text style={styles.textoBotaoNovo}>Editar</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  style={[styles.botaoAcao, styles.botaoExcluir, excluindo && styles.desabilitado]}
+                  onPress={() => confirmarExclusao(item)}
+                  disabled={excluindo}
+                >
+                  <Text style={styles.textoBotaoNovo}>Excluir</Text>
+                </TouchableOpacity>
+              </View>
             </View>
           )}
         />
@@ -255,13 +294,25 @@ const styles = StyleSheet.create({
     color: '#495057',
     textAlign: 'center',
   },
-  botaoEditar: {
-    alignSelf: 'flex-start',
-    backgroundColor: '#0d6efd',
+  acoes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+    marginTop: 4,
+  },
+  botaoAcao: {
     borderRadius: 6,
     paddingHorizontal: 12,
     paddingVertical: 8,
-    marginTop: 4,
+  },
+  botaoEditar: {
+    backgroundColor: '#0d6efd',
+  },
+  botaoExcluir: {
+    backgroundColor: '#dc3545',
+  },
+  desabilitado: {
+    opacity: 0.6,
   },
   sucesso: {
     color: '#198754',
@@ -269,5 +320,6 @@ const styles = StyleSheet.create({
   },
   erro: {
     color: '#dc3545',
+    marginBottom: 10,
   },
 });
