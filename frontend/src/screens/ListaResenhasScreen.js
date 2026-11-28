@@ -43,15 +43,23 @@ function OpcoesOrdenacao({ titulo, opcoes, selecionada, onSelecionar }) {
   );
 }
 
-export default function ListaResenhasScreen({ navigation }) {
+export default function ListaResenhasScreen({ navigation, route }) {
   const [resenhas, setResenhas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [busca, setBusca] = useState('');
   const [consulta, setConsulta] = useState({ lugar: '', campo: 'dataHora', direcao: 'desc' });
+  const mensagem = route.params?.mensagem;
 
   function buscar() {
     setConsulta((anterior) => ({ ...anterior, lugar: busca.trim() }));
+  }
+
+  function abrirFormulario(id) {
+    if (mensagem) {
+      navigation.setParams({ mensagem: undefined });
+    }
+    navigation.navigate('FormResenha', { id });
   }
 
   useFocusEffect(
@@ -90,7 +98,7 @@ export default function ListaResenhasScreen({ navigation }) {
         <Text style={styles.titulo}>Histórico de rolês</Text>
         <TouchableOpacity
           style={styles.botaoNovo}
-          onPress={() => navigation.navigate('FormResenha')}
+          onPress={() => abrirFormulario()}
         >
           <Text style={styles.textoBotaoNovo}>+ Novo rolê</Text>
         </TouchableOpacity>
@@ -123,6 +131,7 @@ export default function ListaResenhasScreen({ navigation }) {
         onSelecionar={(direcao) => setConsulta((anterior) => ({ ...anterior, direcao }))}
       />
 
+      {mensagem && <Text style={styles.sucesso}>{mensagem}</Text>}
       {carregando && <ActivityIndicator color="#0d6efd" />}
       {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
       {!carregando && !erro && (
@@ -140,6 +149,13 @@ export default function ListaResenhasScreen({ navigation }) {
               {!!item.endereco && <Text>Endereço: {item.endereco}</Text>}
               <Text>Data e horário: {formatarParaBR(item.dataHora)}</Text>
               <Text>Presentes: {item.presentes}</Text>
+              <TouchableOpacity
+                accessibilityRole="button"
+                style={styles.botaoEditar}
+                onPress={() => abrirFormulario(item.id)}
+              >
+                <Text style={styles.textoBotaoNovo}>Editar</Text>
+              </TouchableOpacity>
             </View>
           )}
         />
@@ -238,6 +254,18 @@ const styles = StyleSheet.create({
   listaVazia: {
     color: '#495057',
     textAlign: 'center',
+  },
+  botaoEditar: {
+    alignSelf: 'flex-start',
+    backgroundColor: '#0d6efd',
+    borderRadius: 6,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    marginTop: 4,
+  },
+  sucesso: {
+    color: '#198754',
+    marginBottom: 10,
   },
   erro: {
     color: '#dc3545',
