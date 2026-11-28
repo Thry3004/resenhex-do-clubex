@@ -5,16 +5,54 @@ import {
   FlatList,
   StyleSheet,
   Text,
+  TextInput,
   TouchableOpacity,
   View,
 } from 'react-native';
 import { listarResenhas } from '../services/api';
 import { formatarParaBR } from '../utils/dataHora';
 
+const campos = [
+  { valor: 'dataHora', texto: 'Data' },
+  { valor: 'lugar', texto: 'Lugar' },
+];
+
+const direcoes = [
+  { valor: 'asc', texto: 'Crescente' },
+  { valor: 'desc', texto: 'Decrescente' },
+];
+
+function OpcoesOrdenacao({ titulo, opcoes, selecionada, onSelecionar }) {
+  return (
+    <View style={styles.ordenacao}>
+      <Text style={styles.rotulo}>{titulo}</Text>
+      <View style={styles.opcoes}>
+        {opcoes.map(({ valor, texto }) => (
+          <TouchableOpacity
+            key={valor}
+            accessibilityRole="button"
+            accessibilityState={{ selected: selecionada === valor }}
+            style={[styles.opcao, selecionada === valor && styles.opcaoSelecionada]}
+            onPress={() => onSelecionar(valor)}
+          >
+            <Text style={selecionada === valor && styles.textoOpcaoSelecionada}>{texto}</Text>
+          </TouchableOpacity>
+        ))}
+      </View>
+    </View>
+  );
+}
+
 export default function ListaResenhasScreen({ navigation }) {
   const [resenhas, setResenhas] = useState([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const [busca, setBusca] = useState('');
+  const [consulta, setConsulta] = useState({ lugar: '', campo: 'dataHora', direcao: 'desc' });
+
+  function buscar() {
+    setConsulta((anterior) => ({ ...anterior, lugar: busca.trim() }));
+  }
 
   useFocusEffect(
     useCallback(() => {
@@ -24,7 +62,7 @@ export default function ListaResenhasScreen({ navigation }) {
 
       async function carregarResenhas() {
         try {
-          const dados = await listarResenhas();
+          const dados = await listarResenhas(consulta.lugar, consulta.campo, consulta.direcao);
           if (ativa) {
             setResenhas(dados);
           }
@@ -43,7 +81,7 @@ export default function ListaResenhasScreen({ navigation }) {
       return () => {
         ativa = false;
       };
-    }, []),
+    }, [consulta]),
   );
 
   return (
@@ -58,13 +96,44 @@ export default function ListaResenhasScreen({ navigation }) {
         </TouchableOpacity>
       </View>
 
+      <View style={styles.pesquisa}>
+        <TextInput
+          accessibilityLabel="Pesquisar por lugar"
+          style={styles.campoBusca}
+          placeholder="Pesquisar por lugar"
+          value={busca}
+          onChangeText={setBusca}
+          onSubmitEditing={buscar}
+          returnKeyType="search"
+        />
+        <TouchableOpacity accessibilityRole="button" style={styles.botaoNovo} onPress={buscar}>
+          <Text style={styles.textoBotaoNovo}>Buscar</Text>
+        </TouchableOpacity>
+      </View>
+      <OpcoesOrdenacao
+        titulo="Ordenar por"
+        opcoes={campos}
+        selecionada={consulta.campo}
+        onSelecionar={(campo) => setConsulta((anterior) => ({ ...anterior, campo }))}
+      />
+      <OpcoesOrdenacao
+        titulo="Ordem"
+        opcoes={direcoes}
+        selecionada={consulta.direcao}
+        onSelecionar={(direcao) => setConsulta((anterior) => ({ ...anterior, direcao }))}
+      />
+
       {carregando && <ActivityIndicator color="#0d6efd" />}
       {erro !== '' && <Text style={styles.erro}>{erro}</Text>}
       {!carregando && !erro && (
         <FlatList
           data={resenhas}
           keyExtractor={(item) => String(item.id)}
-          ListEmptyComponent={<Text style={styles.listaVazia}>Nenhum rolê cadastrado.</Text>}
+          ListEmptyComponent={
+            <Text style={styles.listaVazia}>
+              {consulta.lugar ? 'Nenhum rolê encontrado.' : 'Nenhum rolê cadastrado.'}
+            </Text>
+          }
           renderItem={({ item }) => (
             <View style={styles.card}>
               <Text style={styles.lugar}>{item.lugar}</Text>
@@ -103,6 +172,54 @@ const styles = StyleSheet.create({
     borderRadius: 6,
   },
   textoBotaoNovo: {
+    color: '#fff',
+    fontWeight: 'bold',
+  },
+  pesquisa: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 12,
+  },
+  campoBusca: {
+    flex: 1,
+    backgroundColor: '#fff',
+    borderColor: '#ced4da',
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 8,
+    color: '#212529',
+  },
+  ordenacao: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: 8,
+    marginBottom: 10,
+  },
+  rotulo: {
+    color: '#212529',
+    fontWeight: 'bold',
+  },
+  opcoes: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: 8,
+  },
+  opcao: {
+    backgroundColor: '#fff',
+    borderColor: '#ced4da',
+    borderWidth: 1,
+    borderRadius: 6,
+    paddingHorizontal: 10,
+    paddingVertical: 7,
+  },
+  opcaoSelecionada: {
+    backgroundColor: '#0d6efd',
+    borderColor: '#0d6efd',
+  },
+  textoOpcaoSelecionada: {
     color: '#fff',
     fontWeight: 'bold',
   },
